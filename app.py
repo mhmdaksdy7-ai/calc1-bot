@@ -5,6 +5,7 @@
 
 import base64
 import os
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -38,8 +39,18 @@ INSTRUCTIONS = """אתה עוזר הוראה לקורס חדו"א 1 להנדסה
 להלן חומרי הקורס (סיכומי הרצאות וסילבוס):
 """
 
-# strip() מסיר רווחים או ירידת שורה שנכנסו בטעות בהדבקת המפתח (הם גורמים לשגיאת חיבור)
-client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip() or None)
+# מנקים מהמפתח כל תו שאינו חלק ממפתח אמיתי (רווחים, ירידות שורה, גרשיים, סימני כיוון בלתי נראים).
+# תווים כאלה, שנכנסים בטעות בהדבקה, גורמים לשגיאה LocalProtocolError.
+_raw_key = os.environ.get("ANTHROPIC_API_KEY", "")
+_api_key = re.sub(r"[^A-Za-z0-9_\-]", "", _raw_key)
+if "=" in _raw_key:  # מישהו הדביק "ANTHROPIC_API_KEY=sk-..." בתוך הערך
+    _api_key = re.sub(r"[^A-Za-z0-9_\-]", "", _raw_key.split("=", 1)[1])
+print(
+    f"API key check: length={len(_api_key)} (raw {len(_raw_key)}), "
+    f"starts_ok={_api_key.startswith('sk-ant-')}, removed_chars={len(_raw_key) - len(_api_key)}",
+    flush=True,
+)
+client = anthropic.Anthropic(api_key=_api_key or None)
 
 # ---------- הגבלת שימוש (בזיכרון, מתאפס כשה-Space מופעל מחדש) ----------
 _lock = threading.Lock()
