@@ -38,7 +38,8 @@ INSTRUCTIONS = """אתה עוזר הוראה לקורס חדו"א 1 להנדסה
 להלן חומרי הקורס (סיכומי הרצאות וסילבוס):
 """
 
-client = anthropic.Anthropic()  # קורא את ANTHROPIC_API_KEY מהסביבה
+# strip() מסיר רווחים או ירידת שורה שנכנסו בטעות בהדבקת המפתח (הם גורמים לשגיאת חיבור)
+client = anthropic.Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY", "").strip() or None)
 
 # ---------- הגבלת שימוש (בזיכרון, מתאפס כשה-Space מופעל מחדש) ----------
 _lock = threading.Lock()
@@ -185,9 +186,11 @@ def answer(message, history, request: gr.Request):
         if "credit" in str(e).lower() or "billing" in str(e).lower():
             yield "נגמר הקרדיט של האתר. (למנהל האתר: הטעינו קרדיט ב-console.anthropic.com.)"
         else:
+            print("APIStatusError:", repr(e), flush=True)
             yield f"שגיאה זמנית בשרת ({e.status_code}). נסו שוב."
-    except anthropic.APIConnectionError:
-        yield "אין חיבור לשרת כרגע. נסו שוב."
+    except anthropic.APIConnectionError as e:
+        print("APIConnectionError:", repr(e), "cause:", repr(e.__cause__), flush=True)
+        yield f"אין חיבור לשרת כרגע. נסו שוב. ({type(e.__cause__ or e).__name__})"
 
 
 CSS = """
